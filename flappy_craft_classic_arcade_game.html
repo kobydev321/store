@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Flappy Craft - Classic YouTube #1 Arcade</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@600;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #1b2836;
+      font-family: 'Press Start 2P', monospace;
+      touch-action: manipulation;
+    }
+
+    #game-wrapper {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+
+    /* Pixel block card styling */
+    .mc-panel {
+      background: #c6c6c6;
+      border: 4px solid #1e1e1e;
+      box-shadow:
+        inset 4px 4px 0px #ffffff,
+        inset -4px -4px 0px #555555,
+        0 12px 28px rgba(0, 0, 0, 0.55);
+      border-radius: 6px;
+    }
+
+    .mc-btn {
+      background: #5b8731;
+      color: #ffffff;
+      border: 3px solid #1b2a0f;
+      box-shadow:
+        inset 3px 3px 0px #86c24a,
+        inset -3px -3px 0px #36541b,
+        0 4px 0px #1b2a0f;
+      text-shadow: 2px 2px 0px #1e2d10;
+      transition: transform 0.08s ease, filter 0.1s ease;
+      cursor: pointer;
+    }
+
+    .mc-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .mc-btn:active {
+      transform: translateY(3px);
+      box-shadow:
+        inset 3px 3px 0px #86c24a,
+        inset -3px -3px 0px #36541b,
+        0 1px 0px #1b2a0f;
+    }
+
+    .skin-btn {
+      background: #8b8b8b;
+      border: 3px solid #2b2b2b;
+      box-shadow:
+        inset 2px 2px 0px #b8b8b8,
+        inset -2px -2px 0px #4f4f4f;
+      transition: all 0.12s ease;
+      cursor: pointer;
+    }
+
+    .skin-btn.active {
+      background: #4e9a34;
+      border-color: #16330c;
+      box-shadow:
+        inset 2px 2px 0px #86e065,
+        inset -2px -2px 0px #2a5c19,
+        0 0 0 3px #facc15;
+      transform: translateY(-2px);
+    }
+
+    .pixel-shadow {
+      text-shadow: 3px 3px 0px #1f1f1f, -1px -1px 0px #1f1f1f, 1px -1px 0px #1f1f1f, -1px 1px 0px #1f1f1f;
+    }
+
+    .score-shadow {
+      text-shadow: 4px 4px 0px #1b1b1b, -2px -2px 0px #1b1b1b, 2px -2px 0px #1b1b1b, -2px 2px 0px #1b1b1b;
+    }
+
+    @keyframes pulseBounce {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+
+    .animate-prompt {
+      animation: pulseBounce 1.25s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Top HUD: Score & Audio Toggle -->
+    <div class="pointer-events-none fixed top-0 left-0 right-0 flex items-start justify-between p-4 sm:p-6 z-20">
+      <!-- Top-left badge -->
+      <div class="hidden sm:flex items-center gap-2 bg-black/50 backdrop-blur-xs text-white px-3 py-2 rounded-lg border-2 border-white/20 text-[10px]">
+        <span class="inline-block w-2.5 h-2.5 bg-red-500 rounded-xs animate-ping"></span>
+        <span>YT #1 SEARCHED: MINECRAFT</span>
+      </div>
+
+      <!-- Center Live Score -->
+      <div id="liveScoreContainer" class="mx-auto text-center opacity-0 transition-opacity duration-200">
+        <div id="liveScore" class="text-white text-4xl sm:text-5xl score-shadow tracking-wider">0</div>
+        <div id="bonusPopup" class="text-emerald-300 text-xs sm:text-sm pixel-shadow mt-1 opacity-0 transition-opacity duration-300">+2 EMERALD!</div>
+      </div>
+
+      <!-- Mute / Unmute Button -->
+      <button
+        id="soundToggleBtn"
+        aria-label="Toggle Sound"
+        class="pointer-events-auto bg-black/60 hover:bg-black/80 text-white p-3 rounded-lg border-2 border-white/30 shadow-lg active:scale-95 transition"
+        title="Toggle 8-Bit Sound"
+      >
+        <svg id="soundOnIcon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+          <path stroke-linecap="square" stroke-linejoin="miter" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+        </svg>
+        <svg id="soundOffIcon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 hidden text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+          <path stroke-linecap="square" stroke-linejoin="miter" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- START SCREEN OVERLAY -->
+    <div id="startOverlay" class="fixed inset-0 flex flex-col items-center justify-center p-4 z-10 pointer-events-none">
+      <div class="pointer-events-auto max-w-md w-full text-center flex flex-col items-center">
+        <!-- YouTube #1 Pill -->
+        <div class="inline-flex items-center gap-2 bg-red-600 text-white text-[10px] sm:text-xs px-3 py-1.5 rounded-md border-2 border-black shadow-md mb-3">
+          <span>▶ YOUTUBE'S #1 GAME</span>
+        </div>
+
+        <!-- Title Banner -->
+        <h1 class="text-3xl sm:text-5xl text-amber-300 pixel-shadow leading-tight mb-2">
+          FLAPPY<br/>CRAFT
+        </h1>
+        <p class="text-[10px] sm:text-xs text-white pixel-shadow mb-6">
+          CLASSIC BLOCKY ARCADE EDITION
+        </p>
+
+        <!-- Skin Selector Card -->
+        <div class="mc-panel p-4 w-full max-w-xs mb-6">
+          <div class="text-[10px] text-neutral-800 mb-3">CHOOSE YOUR FLAPPER</div>
+          <div class="grid grid-cols-3 gap-2.5" id="skinSelector">
+            <button type="button" data-skin="chicken" class="skin-btn active p-2.5 rounded-md flex flex-col items-center gap-1.5">
+              <canvas width="36" height="36" class="skin-preview" data-preview="chicken"></canvas>
+              <span class="text-[8px] text-white pixel-shadow">CLUCK</span>
+            </button>
+            <button type="button" data-skin="steve" class="skin-btn p-2.5 rounded-md flex flex-col items-center gap-1.5">
+              <canvas width="36" height="36" class="skin-preview" data-preview="steve"></canvas>
+              <span class="text-[8px] text-white pixel-shadow">STEVE</span>
+            </button>
+            <button type="button" data-skin="creeper" class="skin-btn p-2.5 rounded-md flex flex-col items-center gap-1.5">
+              <canvas width="36" height="36" class="skin-preview" data-preview="creeper"></canvas>
+              <span class="text-[8px] text-white pixel-shadow">CREEPER</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Play Button & Prompt -->
+        <button id="startBtn" class="mc-btn px-7 py-4 rounded-lg text-sm sm:text-base animate-prompt">
+          TAP / SPACE TO FLAP
+        </button>
+
+        <div class="mt-4 text-[10px] text-white/95 pixel-shadow">
+          BEST SCORE: <span id="startBestScore" class="text-amber-300">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- GAME OVER OVERLAY -->
+    <div id="gameOverOverlay" class="fixed inset-0 hidden items-center justify-center p-4 bg-black/45 backdrop-blur-[2px] z-30">
+      <div class="mc-panel p-5 sm:p-6 w-full max-w-sm text-center">
+        <h2 class="text-2xl sm:text-3xl text-red-600 pixel-shadow mb-1">GAME OVER</h2>
+        <p id="newRecordBadge" class="hidden text-[10px] text-emerald-700 font-bold mb-3">★ NEW HIGH SCORE! ★</p>
+
+        <!-- Score & Medal Box -->
+        <div class="bg-[#8b8b8b] border-3 border-[#373737] rounded-md p-4 my-4 grid grid-cols-2 gap-3 items-center shadow-inner">
+          <!-- Medal Column -->
+          <div class="flex flex-col items-center justify-center border-r-2 border-[#555555] pr-2">
+            <span class="text-[9px] text-neutral-900 mb-2">MEDAL</span>
+            <div id="medalCircle" class="w-16 h-16 rounded-md bg-[#6b6b6b] border-2 border-[#2b2b2b] flex items-center justify-center shadow-inner">
+              <canvas id="medalCanvas" width="48" height="48"></canvas>
+            </div>
+            <span id="medalLabel" class="text-[9px] text-white pixel-shadow mt-2">NONE</span>
+          </div>
+
+          <!-- Score Column -->
+          <div class="flex flex-col justify-center gap-3 pl-1">
+            <div>
+              <div class="text-[9px] text-neutral-900 mb-1">SCORE</div>
+              <div id="finalScore" class="text-xl sm:text-2xl text-white pixel-shadow">0</div>
+            </div>
+            <div>
+              <div class="text-[9px] text-neutral-900 mb-1">BEST</div>
+              <div id="finalBestScore" class="text-xl sm:text-2xl text-amber-300 pixel-shadow">0</div>
+            </div>
+          </div>
+        </div>
+
+        <button id="restartBtn" class="mc-btn w-full py-3.5 rounded-lg text-xs sm:text-sm">
+          PLAY AGAIN
+        </button>
+        <div class="text-[9px] text-neutral-700 mt-3">
+          PRESS SPACE OR TAP TO RESTART
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * FLAPPY CRAFT
+     * Complete single-file HTML5 Canvas arcade game with synthesized Web Audio API chiptune SFX,
+     * adaptive responsive layout, pixel-art rendering, and classic Flappy Bird physics.
+     */
+    (function () {
+      'use strict';
+
+      // ==========================================
+      // 1. WEB AUDIO SYNTHESIZER (8-BIT SFX)
+      // ==========================================
+      class RetroAudio {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+        }
+
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+
+        toggleMute() {
+          this.muted = !this.muted;
+          return this.muted;
+        }
+
+        playTone(freqStart, freqEnd, duration, type = 'square', volume = 0.14, delay = 0) {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+
+          osc.type = type;
+          osc.frequency.setValueAtTime(freqStart, now);
+          if (freqEnd !== freqStart) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+          }
+
+          gain.gain.setValueAtTime(volume, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc.start(now);
+          osc.stop(now + duration);
+        }
+
+        flap() {
+          this.playTone(240, 520, 0.09, 'square', 0.11);
+        }
+
+        score() {
+          // Classic double-note coin/XP orb chime
+          this.playTone(987.77, 987.77, 0.07, 'square', 0.11, 0);
+          this.playTone(1318.51, 1318.51, 0.16, 'square', 0.11, 0.065);
+        }
+
+        emerald() {
+          // Sparkly arpeggio for bonus emerald
+          this.playTone(1046.5, 1046.5, 0.06, 'triangle', 0.16, 0);
+          this.playTone(1318.5, 1318.5, 0.06, 'triangle', 0.16, 0.05);
+          this.playTone(1567.98, 1567.98, 0.06, 'triangle', 0.16, 0.10);
+          this.playTone(2093.0, 2093.0, 0.18, 'square', 0.12, 0.15);
+        }
+
+        crash() {
+          // Retro block thud + descending slide
+          this.playTone(180, 42, 0.28, 'sawtooth', 0.18, 0);
+          this.playTone(110, 35, 0.24, 'square', 0.14, 0.04);
+        }
+      }
+
+      const audio = new RetroAudio();
+
+      // ==========================================
+      // 2. DOM REFERENCES & STORAGE
+      // ==========================================
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const startOverlay = document.getElementById('startOverlay');
+      const gameOverOverlay = document.getElementById('gameOverOverlay');
+      const liveScoreContainer = document.getElementById('liveScoreContainer');
+      const liveScoreEl = document.getElementById('liveScore');
+      const bonusPopupEl = document.getElementById('bonusPopup');
+
+      const startBestScoreEl = document.getElementById('startBestScore');
+      const finalScoreEl = document.getElementById('finalScore');
+      const finalBestScoreEl = document.getElementById('finalBestScore');
+      const newRecordBadge = document.getElementById('newRecordBadge');
+      const medalLabelEl = document.getElementById('medalLabel');
+      const medalCanvas = document.getElementById('medalCanvas');
+      const medalCtx = medalCanvas.getContext('2d');
+
+      const startBtn = document.getElementById('startBtn');
+      const restartBtn = document.getElementById('restartBtn');
+      const soundToggleBtn = document.getElementById('soundToggleBtn');
+      const soundOnIcon = document.getElementById('soundOnIcon');
+      const soundOffIcon = document.getElementById('soundOffIcon');
+      const skinButtons = document.querySelectorAll('.skin-btn');
+
+      const STORAGE_KEY = 'flappy_craft_best_v1';
+      let bestScore = 0;
+      try {
+        bestScore = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10) || 0;
+      } catch (e) {
+        bestScore = 0;
+      }
+      startBestScoreEl.textContent = bestScore;
+
+      // ==========================================
+      // 3. GAME STATE & CONFIGURATION
+      // ==========================================
+      const STATE = {
+        START: 'START',
+        PLAYING: 'PLAYING',
+        GAMEOVER: 'GAMEOVER'
+      };
+
+      let gameState = STATE.START;
+      let selectedSkin = 'chicken';
+      let score = 0;
+      let gameOverTimestamp = 0;
+      let screenShake = 0;
+      let flashAlpha = 0;
+
+      // Logical dimensions (responsive to viewport)
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      const GROUND_HEIGHT = 96;
+
+      // Physics constants (tuned for crisp, authentic Flappy feel)
+      const PHYSICS = {
+        gravity: 1680,        // px/s^2
+        flapVelocity: -515,   // px/s upward impulse
+        maxFallSpeed: 760,    // terminal velocity
+        baseSpeed: 215,       // horizontal scroll speed px/s
+        pipeWidth: 74,
+        baseGap: 162,
+        minGap: 128,
+        pipeSpawnInterval: 1.62 // seconds
+      };
+
+      // Player entity
+      const player = {
+        x: 0,
+        y: 0,
+        vy: 0,
+        size: 38,
+        rotation: 0,
+        wingTimer: 0,
+        wingUp: false
+      };
+
+      // World collections
+      let pipes = [];
+      let emeralds = [];
+      let particles = [];
+      let clouds = [];
+      let hills = [];
+      let spawnTimer = 0;
+      let groundScroll = 0;
+      let idleTime = 0;
+
+      // ==========================================
+      // 4. PIXEL ART CHARACTER & ITEM RENDERERS
+      // ==========================================
+      function drawCharacterSprite(targetCtx, skin, size, wingUp) {
+        const s = size;
+        const half = s / 2;
+        targetCtx.save();
+        targetCtx.translate(-half, -half);
+
+        // Outline helper
+        const px = (x, y, w, h, color) => {
+          targetCtx.fillStyle = color;
+          targetCtx.fillRect(Math.round(x * s), Math.round(y * s), Math.ceil(w * s), Math.ceil(h * s));
+        };
+
+        if (skin === 'chicken') {
+          // Minecraft Chicken body (white cube)
+          px(0.08, 0.14, 0.76, 0.72, '#1f1f1f'); // border
+          px(0.12, 0.18, 0.68, 0.64, '#ffffff'); // white body
+          px(0.12, 0.68, 0.68, 0.14, '#dcdcdc'); // belly shading
+
+          // Eye
+          px(0.60, 0.28, 0.11, 0.11, '#111111');
+
+          // Orange Beak
+          px(0.76, 0.36, 0.22, 0.16, '#1f1f1f');
+          px(0.78, 0.38, 0.18, 0.12, '#f59e0b');
+
+          // Red Wattle under beak
+          px(0.72, 0.52, 0.14, 0.16, '#1f1f1f');
+          px(0.74, 0.52, 0.10, 0.13, '#dc2626');
+
+          // Animated Wing
+          const wingY = wingUp ? 0.34 : 0.48;
+          px(0.22, wingY, 0.36, 0.24, '#1f1f1f');
+          px(0.25, wingY + 0.03, 0.30, 0.18, '#e5e7eb');
+        } else if (skin === 'steve') {
+          // Steve Head + Elytra Wing
+          px(0.10, 0.12, 0.76, 0.76, '#1a1a1a');
+          px(0.14, 0.16, 0.68, 0.68, '#c68b63'); // skin
+
+          // Hair
+          px(0.14, 0.16, 0.68, 0.18, '#3b2314');
+          px(0.14, 0.30, 0.14, 0.14, '#3b2314');
+
+          // Eyes (white + indigo)
+          px(0.46, 0.42, 0.12, 0.10, '#ffffff');
+          px(0.54, 0.42, 0.08, 0.10, '#3730a3');
+          px(0.72, 0.42, 0.10, 0.10, '#ffffff');
+          px(0.70, 0.42, 0.08, 0.10, '#3730a3');
+
+          // Nose & Smile/Beard
+          px(0.60, 0.52, 0.12, 0.08, '#9a6342');
+          px(0.52, 0.64, 0.26, 0.12, '#4a2c18');
+
+          // Diamond Elytra Wing
+          const wingY = wingUp ? 0.30 : 0.48;
+          px(0.04, wingY, 0.38, 0.24, '#0f172a');
+          px(0.07, wingY + 0.03, 0.32, 0.18, '#38bdf8');
+        } else if (skin === 'creeper') {
+          // Creeper Head + TNT/Leaf Wing
+          px(0.10, 0.12, 0.76, 0.76, '#112611');
+          px(0.14, 0.16, 0.68, 0.68, '#4ade80');
+          // Pixel speckles
+          px(0.18, 0.20, 0.14, 0.14, '#22c55e');
+          px(0.62, 0.22, 0.14, 0.12, '#16a34a');
+          px(0.22, 0.66, 0.16, 0.14, '#16a34a');
+
+          // Classic Creeper Face
+          px(0.42, 0.34, 0.14, 0.14, '#111111');
+          px(0.66, 0.34, 0.14, 0.14, '#111111');
+          px(0.54, 0.48, 0.14, 0.14, '#111111');
+          px(0.46, 0.56, 0.30, 0.14, '#111111');
+          px(0.46, 0.68, 0.10, 0.10, '#111111');
+          px(0.66, 0.68, 0.10, 0.10, '#111111');
+
+          // Wing
+          const wingY = wingUp ? 0.32 : 0.48;
+          px(0.06, wingY, 0.34, 0.22, '#052e16');
+          px(0.09, wingY + 0.03, 0.28, 0.16, '#86efac');
+        }
+
+        targetCtx.restore();
+      }
+
+      // Render skin previews on Start Screen
+      function renderSkinPreviews() {
+        document.querySelectorAll('.skin-preview').forEach((previewCanvas) => {
+          const pCtx = previewCanvas.getContext('2d');
+          const skinName = previewCanvas.dataset.preview;
+          pCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+          pCtx.save();
+          pCtx.translate(previewCanvas.width / 2, previewCanvas.height / 2);
+          drawCharacterSprite(pCtx, skinName, 30, true);
+          pCtx.restore();
+        });
+      }
+
+      // Render earned medal on Game Over screen
+      function renderMedal(currentScore) {
+        medalCtx.clearRect(0, 0, 48, 48);
+        let tier = 'NONE';
+        let mainColor = null;
+        let lightColor = null;
+        let darkColor = null;
+
+        if (currentScore >= 40) {
+          tier = 'EMERALD';
+          mainColor = '#10b981';
+          lightColor = '#6ee7b7';
+          darkColor = '#047857';
+        } else if (currentScore >= 30) {
+          tier = 'GOLD';
+          mainColor = '#f59e0b';
+          lightColor = '#fde68a';
+          darkColor = '#b45309';
+        } else if (currentScore >= 20) {
+          tier = 'SILVER';
+          mainColor = '#cbd5e1';
+          lightColor = '#f8fafc';
+          darkColor = '#64748b';
+        } else if (currentScore >= 10) {
+          tier = 'BRONZE';
+          mainColor = '#d97706';
+          lightColor = '#fcd34d';
+          darkColor = '#78350f';
+        }
+
+        medalLabelEl.textContent = tier;
+        if (!mainColor) return;
+
+        // Pixel-art octagonal gem/coin medal
+        medalCtx.fillStyle = '#1e1e1e';
+        medalCtx.fillRect(10, 6, 28, 36);
+        medalCtx.fillRect(6, 10, 36, 28);
+
+        medalCtx.fillStyle = mainColor;
+        medalCtx.fillRect(12, 8, 24, 32);
+        medalCtx.fillRect(8, 12, 32, 24);
+
+        medalCtx.fillStyle = lightColor;
+        medalCtx.fillRect(12, 10, 18, 6);
+        medalCtx.fillRect(10, 12, 6, 16);
+
+        medalCtx.fillStyle = darkColor;
+        medalCtx.fillRect(14, 32, 20, 6);
+        medalCtx.fillRect(32, 14, 6, 20);
+      }
+
+      // ==========================================
+      // 5. WORLD INITIALIZATION & RESIZING
+      // ==========================================
+      function initScenery() {
+        clouds = [];
+        const cloudCount = Math.max(5, Math.ceil(width / 240));
+        for (let i = 0; i < cloudCount; i++) {
+          clouds.push({
+            x: (i / cloudCount) * width + Math.random() * 80,
+            y: 45 + Math.random() * (height * 0.34),
+            w: 72 + Math.floor(Math.random() * 4) * 24,
+            h: 24,
+            speed: 14 + Math.random() * 12
+          });
+        }
+
+        hills = [];
+        const hillStep = 140;
+        const hillCount = Math.ceil(width / hillStep) + 3;
+        for (let i = 0; i < hillCount; i++) {
+          hills.push({
+            x: i * hillStep,
+            w: 160 + (i % 3) * 40,
+            h: 70 + (i % 4) * 28
+          });
+        }
+      }
+
+      function resizeCanvas() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = width;
+        canvas.height = height;
+        ctx.imageSmoothingEnabled = false;
+
+        player.x = Math.min(Math.max(width * 0.26, 85), 240);
+        if (gameState === STATE.START) {
+          player.y = (height - GROUND_HEIGHT) * 0.46;
+        }
+        initScenery();
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+
+      // ==========================================
+      // 6. GAMEPLAY FLOW & CONTROLS
+      // ==========================================
+      function resetGame() {
+        score = 0;
+        liveScoreEl.textContent = '0';
+        pipes = [];
+        emeralds = [];
+        particles = [];
+        spawnTimer = 0.35; // First pipe arrives quickly
+        screenShake = 0;
+        flashAlpha = 0;
+
+        player.x = Math.min(Math.max(width * 0.26, 85), 240);
+        player.y = (height - GROUND_HEIGHT) * 0.46;
+        player.vy = 0;
+        player.rotation = 0;
+        player.wingUp = true;
+      }
+
+      function startGame() {
+        audio.init();
+        resetGame();
+        gameState = STATE.PLAYING;
+        startOverlay.classList.add('hidden');
+        gameOverOverlay.classList.add('hidden');
+        gameOverOverlay.classList.remove('flex');
+        liveScoreContainer.classList.remove('opacity-0');
+        flap();
+      }
+
+      function triggerGameOver() {
+        if (gameState === STATE.GAMEOVER) return;
+        gameState = STATE.GAMEOVER;
+        gameOverTimestamp = performance.now();
+        screenShake = 12;
+        flashAlpha = 0.65;
+        audio.crash();
+
+        // Spawn crash block particles
+        for (let i = 0; i < 18; i++) {
+          particles.push({
+            x: player.x,
+            y: player.y,
+            vx: (Math.random() - 0.5) * 340,
+            vy: (Math.random() - 0.8) * 320,
+            size: 5 + Math.random() * 5,
+            color: i % 2 === 0 ? '#ffffff' : '#ef4444',
+            life: 0.65 + Math.random() * 0.3
+          });
+        }
+
+        // Check & store high score
+        let isNewBest = false;
+        if (score > bestScore) {
+          bestScore = score;
+          isNewBest = true;
+          try {
+            localStorage.setItem(STORAGE_KEY, String(bestScore));
+          } catch (e) {}
+        }
+
+        liveScoreContainer.classList.add('opacity-0');
+        finalScoreEl.textContent = score;
+        finalBestScoreEl.textContent = bestScore;
+        startBestScoreEl.textContent = bestScore;
+
+        if (isNewBest && score > 0) {
+          newRecordBadge.classList.remove('hidden');
+        } else {
+          newRecordBadge.classList.add('hidden');
+        }
+
+        renderMedal(score);
+
+        setTimeout(() => {
+          if (gameState === STATE.GAMEOVER) {
+            gameOverOverlay.classList.remove('hidden');
+            gameOverOverlay.classList.add('flex');
+          }
+        }, 320);
+      }
+
+      function flap() {
+        if (gameState === STATE.START) {
+          startGame();
+          return;
+        }
+
+        if (gameState === STATE.PLAYING) {
+          player.vy = PHYSICS.flapVelocity;
+          player.wingUp = true;
+          player.wingTimer = 0.14;
+          audio.flap();
+
+          // Emit cute blocky feather/spark particles
+          const trailColor =
+            selectedSkin === 'steve' ? '#38bdf8' :
+            selectedSkin === 'creeper' ? '#86efac' : '#ffffff';
+
+          for (let i = 0; i < 5; i++) {
+            particles.push({
+              x: player.x - 10,
+              y: player.y + 6,
+              vx: -60 - Math.random() * 80,
+              vy: 40 + (Math.random() - 0.5) * 90,
+              size: 4 + Math.random() * 4,
+              color: trailColor,
+              life: 0.35 + Math.random() * 0.2
+            });
+          }
+        }
+      }
+
+      function showBonusFeedback() {
+        bonusPopupEl.classList.remove('opacity-0');
+        clearTimeout(showBonusFeedback._timer);
+        showBonusFeedback._timer = setTimeout(() => {
+          bonusPopupEl.classList.add('opacity-0');
+        }, 750);
+      }
+
+      function spawnPipePair() {
+        const playableHeight = height - GROUND_HEIGHT;
+        // Progressive difficulty: slightly tighter gap as score climbs
+        const difficultyFactor = Math.min(score / 45, 1);
+        const currentGap = Math.round(
+          PHYSICS.baseGap - (PHYSICS.baseGap - PHYSICS.minGap) * difficultyFactor
+        );
+
+        const minTop = 64;
+        const maxTop = Math.max(minTop + 40, playableHeight - currentGap - 64);
+        const topHeight = Math.floor(minTop + Math.random() * (maxTop - minTop));
+        const bottomY = topHeight + currentGap;
+
+        const spawnX = width + 40;
+        pipes.push({
+          x: spawnX,
+          w: PHYSICS.pipeWidth,
+          topHeight,
+          bottomY,
+          scored: false
+        });
+
+        // 40% chance to spawn a floating bonus Emerald in the center of the gap
+        if (Math.random() < 0.42) {
+          emeralds.push({
+            x: spawnX + PHYSICS.pipeWidth / 2,
+            y: topHeight + currentGap / 2,
+            radius: 14,
+            bobOffset: Math.random() * Math.PI * 2,
+            collected: false
+          });
+        }
+      }
+
+      // ==========================================
+      // 7. INPUT LISTENERS
+      // ==========================================
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+          e.preventDefault();
+          if (gameState === STATE.GAMEOVER) {
+            if (performance.now() - gameOverTimestamp > 450) {
+              startGame();
+            }
+          } else {
+            flap();
+          }
+        }
+      });
+
+      canvas.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        if (gameState === STATE.PLAYING) {
+          flap();
+        }
+      });
+
+      startBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        startGame();
+      });
+
+      restartBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        startGame();
+      });
+
+      soundToggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isMuted = audio.toggleMute();
+        soundOnIcon.classList.toggle('hidden', isMuted);
+        soundOffIcon.classList.toggle('hidden', !isMuted);
+      });
+
+      skinButtons.forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          skinButtons.forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          selectedSkin = btn.dataset.skin;
+          audio.flap();
+        });
+      });
+
+      // ==========================================
+      // 8. UPDATE & RENDER LOOP
+      // ==========================================
+      function update(dt) {
+        idleTime += dt;
+
+        // Current scroll speed scales gently with score
+        const speedMultiplier = 1 + Math.min(score, 50) * 0.0065;
+        const scrollSpeed = gameState === STATE.GAMEOVER ? 0 : PHYSICS.baseSpeed * speedMultiplier;
+
+        // Scroll ground & background
+        groundScroll = (groundScroll + scrollSpeed * dt) % 48;
+
+        clouds.forEach((c) => {
+          c.x -= (c.speed + scrollSpeed * 0.08) * dt;
+          if (c.x + c.w < -20) {
+            c.x = width + 40;
+            c.y = 40 + Math.random() * (height * 0.32);
+          }
+        });
+
+        hills.forEach((h) => {
+          h.x -= scrollSpeed * 0.22 * dt;
+          if (h.x + h.w < -20) {
+            const maxRight = Math.max(...hills.map((item) => item.x + item.w));
+            h.x = Math.max(width, maxRight - 20);
+          }
+        });
+
+        // Update particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 420 * dt;
+          p.life -= dt;
+          if (p.life <= 0) {
+            particles.splice(i, 1);
+          }
+        }
+
+        if (screenShake > 0) {
+          screenShake = Math.max(0, screenShake - dt * 38);
+        }
+        if (flashAlpha > 0) {
+          flashAlpha = Math.max(0, flashAlpha - dt * 2.4);
+        }
+
+        if (gameState === STATE.START) {
+          // Smooth idle hover
+          player.y = (height - GROUND_HEIGHT) * 0.46 + Math.sin(idleTime * 4.5) * 10;
+          player.rotation = Math.sin(idleTime * 4.5) * 0.08;
+          player.wingUp = Math.sin(idleTime * 12) > 0;
+          return;
+        }
+
+        if (gameState === STATE.PLAYING) {
+          // Player vertical physics
+          player.vy = Math.min(PHYSICS.maxFallSpeed, player.vy + PHYSICS.gravity * dt);
+          player.y += player.vy * dt;
+
+          // Wing animation timer
+          if (player.wingTimer > 0) {
+            player.wingTimer -= dt;
+            if (player.wingTimer <= 0) player.wingUp = false;
+          }
+
+          // Tilt angle based on velocity
+          if (player.vy < 0) {
+            player.rotation = -0.42;
+          } else {
+            const fallRatio = Math.min(player.vy / PHYSICS.maxFallSpeed, 1);
+            player.rotation = -0.42 + fallRatio * 1.65;
+          }
+
+          // Ceiling guard
+          if (player.y - player.size * 0.4 < 0) {
+            player.y = player.size * 0.4;
+            player.vy = 0;
+          }
+
+          // Ground collision
+          const groundY = height - GROUND_HEIGHT;
+          if (player.y + player.size * 0.42 >= groundY) {
+            player.y = groundY - player.size * 0.42;
+            triggerGameOver();
+            return;
+          }
+
+          // Spawn pipes
+          spawnTimer -= dt;
+          if (spawnTimer <= 0) {
+            spawnPipePair();
+            spawnTimer = Math.max(1.26, PHYSICS.pipeSpawnInterval - Math.min(score, 40) * 0.006);
+          }
+
+          // Forgiving hitbox padding (classic arcade feel)
+          const hitRadius = player.size * 0.34;
+
+          // Move & check pipes
+          for (let i = pipes.length - 1; i >= 0; i--) {
+            const pipe = pipes[i];
+            pipe.x -= scrollSpeed * dt;
+
+            // Score point when passing pipe center
+            if (!pipe.scored && pipe.x + pipe.w / 2 < player.x) {
+              pipe.scored = true;
+              score += 1;
+              liveScoreEl.textContent = score;
+              audio.score();
+            }
+
+            // AABB collision check with forgiving hitbox
+            const withinX = player.x + hitRadius > pipe.x + 3 && player.x - hitRadius < pipe.x + pipe.w - 3;
+            const hitTop = player.y - hitRadius < pipe.topHeight;
+            const hitBottom = player.y + hitRadius > pipe.bottomY;
+
+            if (withinX && (hitTop || hitBottom)) {
+              triggerGameOver();
+              return;
+            }
+
+            if (pipe.x + pipe.w < -40) {
+              pipes.splice(i, 1);
+            }
+          }
+
+          // Move & check bonus Emeralds
+          for (let i = emeralds.length - 1; i >= 0; i--) {
+            const em = emeralds[i];
+            em.x -= scrollSpeed * dt;
+            const bobY = em.y + Math.sin(idleTime * 6 + em.bobOffset) * 5;
+
+            const dx = player.x - em.x;
+            const dy = player.y - bobY;
+            const dist = Math.hypot(dx, dy);
+
+            if (!em.collected && dist < hitRadius + em.radius) {
+              em.collected = true;
+              score += 2;
+              liveScoreEl.textContent = score;
+              audio.emerald();
+              showBonusFeedback();
+
+              for (let k = 0; k < 12; k++) {
+                particles.push({
+                  x: em.x,
+                  y: bobY,
+                  vx: (Math.random() - 0.5) * 220,
+                  vy: (Math.random() - 0.5) * 220,
+                  size: 4 + Math.random() * 4,
+                  color: k % 2 === 0 ? '#10b981' : '#a7f3d0',
+                  life: 0.45
+                });
+              }
+            }
+
+            if (em.collected || em.x < -40) {
+              emeralds.splice(i, 1);
+            }
+          }
+        } else if (gameState === STATE.GAMEOVER) {
+          // Let player fall cleanly onto the grass after impact
+          const groundY = height - GROUND_HEIGHT;
+          if (player.y + player.size * 0.42 < groundY) {
+            player.vy = Math.min(PHYSICS.maxFallSpeed, player.vy + PHYSICS.gravity * dt);
+            player.y = Math.min(groundY - player.size * 0.42, player.y + player.vy * dt);
+            player.rotation = Math.min(Math.PI / 2, player.rotation + 5 * dt);
+          }
+        }
+      }
+
+      function drawMinecraftPipe(x, y, w, h, isTop) {
+        if (h <= 0) return;
+
+        // Main emerald/cactus-green stone pillar
+        ctx.fillStyle = '#1b2e13';
+        ctx.fillRect(x, y, w, h);
+
+        ctx.fillStyle = '#4e9a34';
+        ctx.fillRect(x + 3, y, w - 6, h);
+
+        // Pixel highlight stripe
+        ctx.fillStyle = '#7ed957';
+        ctx.fillRect(x + 8, y, 10, h);
+
+        // Pixel shadow stripe
+        ctx.fillStyle = '#2e631c';
+        ctx.fillRect(x + w - 16, y, 13, h);
+
+        // Blocky horizontal mortar lines every 32px
+        ctx.fillStyle = 'rgba(20, 45, 12, 0.32)';
+        for (let row = y + 32; row < y + h - 8; row += 32) {
+          ctx.fillRect(x + 3, row, w - 6, 3);
+        }
+
+        // Pipe Lip / Rim
+        const lipH = 26;
+        const lipOverhang = 6;
+        const lipX = x - lipOverhang;
+        const lipW = w + lipOverhang * 2;
+        const lipY = isTop ? y + h - lipH : y;
+
+        ctx.fillStyle = '#14240d';
+        ctx.fillRect(lipX, lipY, lipW, lipH);
+
+        ctx.fillStyle = '#5bb33d';
+        ctx.fillRect(lipX + 3, lipY + 3, lipW - 6, lipH - 6);
+
+        ctx.fillStyle = '#95eb73';
+        ctx.fillRect(lipX + 8, lipY + 3, 12, lipH - 6);
+
+        ctx.fillStyle = '#2c5e1b';
+        ctx.fillRect(lipX + lipW - 18, lipY + 3, 15, lipH - 6);
+      }
+
+      function drawEmerald(x, y) {
+        ctx.save();
+        ctx.translate(Math.round(x), Math.round(y));
+
+        // Pixelated Minecraft Emerald gem
+        ctx.fillStyle = '#062c19';
+        ctx.fillRect(-8, -12, 16, 24);
+        ctx.fillRect(-12, -8, 24, 16);
+
+        ctx.fillStyle = '#10b981';
+        ctx.fillRect(-6, -10, 12, 20);
+        ctx.fillRect(-10, -6, 20, 12);
+
+        ctx.fillStyle = '#6ee7b7';
+        ctx.fillRect(-6, -8, 6, 10);
+
+        ctx.fillStyle = '#047857';
+        ctx.fillRect(2, -2, 6, 10);
+
+        ctx.restore();
+      }
+
+      function drawGround() {
+        const groundY = height - GROUND_HEIGHT;
+
+        // Dirt base
+        ctx.fillStyle = '#79553a';
+        ctx.fillRect(0, groundY + 22, width, GROUND_HEIGHT - 22);
+
+        // Pixelated dirt speckles
+        const tileSize = 48;
+        const startX = -Math.floor(groundScroll);
+        for (let x = startX; x < width + tileSize; x += tileSize) {
+          // Darker dirt blocks
+          ctx.fillStyle = '#5d402b';
+          ctx.fillRect(x + 6, groundY + 32, 12, 10);
+          ctx.fillRect(x + 28, groundY + 52, 14, 12);
+          ctx.fillRect(x + 10, groundY + 72, 16, 10);
+
+          // Lighter stone/pebble flecks
+          ctx.fillStyle = '#966b4b';
+          ctx.fillRect(x + 24, groundY + 30, 10, 8);
+          ctx.fillRect(x + 8, groundY + 54, 10, 8);
+
+          // Top Grass Block Layer
+          ctx.fillStyle = '#579c35';
+          ctx.fillRect(x, groundY, tileSize, 22);
+
+          // Bright grass top highlight
+          ctx.fillStyle = '#78c84b';
+          ctx.fillRect(x, groundY, tileSize, 7);
+
+          // Hanging grass teeth over dirt
+          ctx.fillStyle = '#47822a';
+          ctx.fillRect(x + 4, groundY + 22, 12, 6);
+          ctx.fillRect(x + 26, groundY + 22, 14, 8);
+        }
+
+        // Crisp top border line
+        ctx.fillStyle = '#1f3614';
+        ctx.fillRect(0, groundY, width, 4);
+      }
+
+      function render() {
+        ctx.save();
+
+        // Screen shake on collision
+        if (screenShake > 0) {
+          const sx = (Math.random() - 0.5) * screenShake;
+          const sy = (Math.random() - 0.5) * screenShake;
+          ctx.translate(sx, sy);
+        }
+
+        // 1. Minecraft Sky Gradient
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, height - GROUND_HEIGHT);
+        skyGrad.addColorStop(0, '#5a9cf8');
+        skyGrad.addColorStop(0.65, '#8ec5ff');
+        skyGrad.addColorStop(1, '#c7e5ff');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, width, height);
+
+        // 2. Square Pixel Sun in top-right sky
+        const sunX = width - 110;
+        const sunY = 72;
+        ctx.fillStyle = 'rgba(254, 240, 138, 0.28)';
+        ctx.fillRect(sunX - 10, sunY - 10, 68, 68);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(sunX, sunY, 48, 48);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(sunX + 6, sunY + 6, 36, 36);
+
+        // 3. Blocky Minecraft Clouds
+        clouds.forEach((c) => {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+          ctx.fillRect(Math.round(c.x), Math.round(c.y), c.w, c.h);
+          ctx.fillStyle = 'rgba(219, 234, 254, 0.9)';
+          ctx.fillRect(Math.round(c.x), Math.round(c.y + c.h - 6), c.w, 6);
+        });
+
+        // 4. Distant Pixelated Hills
+        const groundY = height - GROUND_HEIGHT;
+        hills.forEach((h) => {
+          const hx = Math.round(h.x);
+          const hy = groundY - h.h;
+          ctx.fillStyle = '#68a656';
+          ctx.fillRect(hx + 24, hy, h.w - 48, h.h);
+          ctx.fillRect(hx, hy + 24, h.w, h.h - 24);
+
+          ctx.fillStyle = '#7ec269';
+          ctx.fillRect(hx + 24, hy, h.w - 48, 10);
+        });
+
+        // 5. Pipes
+        pipes.forEach((pipe) => {
+          // Top pipe
+          drawMinecraftPipe(Math.round(pipe.x), 0, pipe.w, pipe.topHeight, true);
+          // Bottom pipe
+          const bottomHeight = groundY - pipe.bottomY;
+          drawMinecraftPipe(Math.round(pipe.x), pipe.bottomY, pipe.w, bottomHeight, false);
+        });
+
+        // 6. Bonus Emeralds
+        emeralds.forEach((em) => {
+          if (!em.collected) {
+            const bobY = em.y + Math.sin(idleTime * 6 + em.bobOffset) * 5;
+            drawEmerald(em.x, bobY);
+          }
+        });
+
+        // 7. Scrolling Grass & Dirt Ground
+        drawGround();
+
+        // 8. Particles
+        particles.forEach((p) => {
+          ctx.fillStyle = p.color;
+          ctx.fillRect(Math.round(p.x - p.size / 2), Math.round(p.y - p.size / 2), Math.round(p.size), Math.round(p.size));
+        });
+
+        // 9. Player Character
+        ctx.save();
+        ctx.translate(Math.round(player.x), Math.round(player.y));
+        ctx.rotate(player.rotation);
+        drawCharacterSprite(ctx, selectedSkin, player.size, player.wingUp);
+        ctx.restore();
+
+        // 10. Impact White Flash
+        if (flashAlpha > 0) {
+          ctx.fillStyle = `rgba(255, 255, 255, ${flashAlpha})`;
+          ctx.fillRect(0, 0, width, height);
+        }
+
+        ctx.restore();
+      }
+
+      // ==========================================
+      // 9. MAIN ANIMATION LOOP
+      // ==========================================
+      let lastTime = 0;
+      function gameLoop(timestamp) {
+        if (!lastTime) lastTime = timestamp;
+        const dt = Math.min((timestamp - lastTime) / 1000, 0.05); // Cap dt for tab-switch safety
+        lastTime = timestamp;
+
+        update(dt);
+        render();
+
+        requestAnimationFrame(gameLoop);
+      }
+
+      // Initialize on load
+      window.onload = function () {
+        resizeCanvas();
+        renderSkinPreviews();
+        requestAnimationFrame(gameLoop);
+      };
+    })();
+  </script>
+</body>
+</html>
